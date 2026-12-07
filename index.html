@@ -275,10 +275,10 @@
     var FUNCTION_URL = "https://func-dck-helpdesk-b8cpg3gmd6d5hsgp.westeurope-01.azurewebsites.net/api/get-chat-token";
     var LOG_URL = "https://func-dck-helpdesk-b8cpg3gmd6d5hsgp.westeurope-01.azurewebsites.net/api/log-event";
     // Gebeurtenissen voor het dashboard (gebruik, meldingen, feedback). Faalt stil; de chat merkt er niets van.
-    var logCtx = { gebruiker: "", gesprek: "" };
+    var logCtx = { gebruiker: "", gesprek: "", sessie: "" };   // sessie: ondertekend bewijs van get-chat-token, nodig voor logregels en bijlagen
     function logEvent(gebeurtenis, extra){
       try {
-        var body = Object.assign({ gebeurtenis: gebeurtenis, gebruiker: logCtx.gebruiker, gesprek: logCtx.gesprek }, extra || {});
+        var body = Object.assign({ gebeurtenis: gebeurtenis, gebruiker: logCtx.gebruiker, gesprek: logCtx.gesprek, sessie: logCtx.sessie }, extra || {});
         fetch(LOG_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true }).catch(function(){});
       } catch(e){}
     }
@@ -354,7 +354,7 @@
       reader.onload = function(){
         var b64 = String(reader.result).split(",")[1] || "";
         fetch(ATTACH_URL, { method:"POST", headers:{ "Content-Type":"application/json" },
-          body: JSON.stringify({ sbId: meldingSbId, naam: item.file.name, inhoud: b64, gebruiker: logCtx.gebruiker }) })
+          body: JSON.stringify({ sbId: meldingSbId, naam: item.file.name, inhoud: b64, gebruiker: logCtx.gebruiker, sessie: logCtx.sessie }) })
         .then(function(r){ return r.json().then(function(j){ return { ok: r.ok, j: j }; }); })
         .then(function(res){ if(res.ok && res.j.ok){ item.status = "ok"; logEvent("bijlage", { artikel: item.file.name }); } else { item.status = "fout"; item.melding = (res.j && res.j.error) || "mislukt"; } toonChip(item); })
         .catch(function(){ item.status = "fout"; item.melding = "geen verbinding"; toonChip(item); });
@@ -588,7 +588,7 @@
         if(!data.token){ showError("Geen geldig chat-token ontvangen."); return; }
 
         // Token wordt door de Function aangemaakt op het Europese Direct Line-adres; de verbinding moet hetzelfde adres gebruiken.
-        logCtx.gebruiker = data.displayName || data.userId || ""; logCtx.gesprek = data.conversationId || "";
+        logCtx.gebruiker = data.displayName || data.userId || ""; logCtx.gesprek = data.conversationId || ""; logCtx.sessie = data.sessie || "";
         var directLine = WebChat.createDirectLine({ token:data.token, domain:"https://europe.directline.botframework.com/v3/directline" });
         setTimeout(function(){
           if(!splashHidden && !document.getElementById("status").querySelector("strong")){
